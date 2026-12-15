@@ -202,9 +202,91 @@ footer,
   gap: 10px;
   margin-left: auto;
 }
-.tools svg {
+.tools > :where(button) svg {
   width: 20px;
   height: 20px;
+}
+.pomodoro {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.timer-notice:not(:empty) {
+  background: var(--pale);
+  color: var(--ink);
+  padding: 7px 14px;
+  text-align: center;
+  font-weight: 550;
+}
+.phases {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--soft);
+}
+.phases label {
+  flex: 1;
+  position: relative;
+  text-align: center;
+  font-size: inherit;
+  padding: 8px;
+  border-radius: 8px;
+}
+.phases input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.phases label:has(:checked) {
+  color: var(--hot);
+  background: var(--card);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+.phases label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+}
+.phases input:disabled {
+  cursor: default;
+}
+.phases label:has(:disabled:not(:checked)) {
+  color: var(--muted);
+}
+.dial {
+  width: min(100%, 220px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) var(--angle), var(--line) 0);
+  padding: 8px;
+  margin: 24px auto 16px;
+}
+.dial > div {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--card);
+  color: var(--sub);
+}
+.dial strong {
+  color: var(--ink);
+  font-size: min(15vw, 54px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.timer-info {
+  text-align: center;
+  color: var(--sub);
+  font-size: 13px;
+}
+.timer-controls button {
+  flex: 1;
+  min-height: 42px;
 }
 .search {
   background: var(--soft);
@@ -881,6 +963,15 @@ input[type="checkbox"]:not([hidden]) {
 .switch {
   display: none;
 }
+@media (max-width: 1280px) {
+  .search {
+    min-width: 0;
+  }
+  .search span,
+  .search kbd {
+    display: none;
+  }
+}
 @media (max-width: 1150px) {
   .bar {
     gap: 12px;
@@ -890,13 +981,6 @@ input[type="checkbox"]:not([hidden]) {
   }
   .views button {
     padding: 7px 10px;
-  }
-  .search {
-    min-width: 0;
-  }
-  .search span,
-  .search kbd {
-    display: none;
   }
   .workspace {
     padding: 14px;
@@ -925,15 +1009,20 @@ input[type="checkbox"]:not([hidden]) {
     gap: 4px;
   }
 }
-@media (max-width: 1000px) {
+@media (max-width: 1090px) {
   .views svg {
     display: none;
   }
+}
+@media (max-width: 1000px) {
   .bar {
     gap: 5px;
   }
   .tools {
     gap: 2px;
+  }
+  .pomodoro span {
+    display: none;
   }
   .stats {
     order: 3;
@@ -961,6 +1050,12 @@ input[type="checkbox"]:not([hidden]) {
     left: -49px;
   }
 }
+@media (min-width: 861px) and (max-width: 930px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+}
 @media (max-width: 860px) {
   .hide {
     display: none;
@@ -985,6 +1080,7 @@ input[type="checkbox"]:not([hidden]) {
     padding: 12px 14px;
   }
   .brand {
+    grid-area: 1/1;
     border: 0;
     font-size: 21px;
   }
@@ -993,7 +1089,8 @@ input[type="checkbox"]:not([hidden]) {
     height: 30px;
   }
   .tools {
-    grid-area: 1/2;
+    grid-area: 1/1/2/-1;
+    justify-self: end;
   }
   .views {
     margin-left: auto;
@@ -1108,13 +1205,18 @@ input[type="checkbox"]:not([hidden]) {
     margin: 0;
     gap: 0;
   }
-  .tools button {
+  .tools > button:not(.pomodoro) {
     width: 29px;
     margin: 0;
     padding: 0;
     background: none;
   }
-  .tools svg {
+  .tools > .pomodoro {
+    padding: 6px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .tools > button svg {
     width: 17px;
   }
   .stats {
@@ -1145,8 +1247,11 @@ input[type="checkbox"]:not([hidden]) {
   .grid {
     gap: 9px;
   }
-  .search {
-    min-width: 0;
+}
+@media (max-width: 440px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
   }
 }
 @media (max-width: 390px) {
@@ -1157,12 +1262,8 @@ input[type="checkbox"]:not([hidden]) {
   .views button {
     padding-inline: 4px;
   }
-  .tools button {
+  .tools > button:not(.pomodoro) {
     width: 26px;
-  }
-  .brand {
-    font-size: 18px;
-    gap: 4px;
   }
   .brand svg {
     width: 25px;
@@ -1173,6 +1274,11 @@ input[type="checkbox"]:not([hidden]) {
   }
   nav button {
     padding-inline: 6px;
+  }
+}
+@media (max-width: 350px) {
+  .brand {
+    display: none;
   }
 }
 @media (min-width: 1001px) and (max-width: 1090px) {

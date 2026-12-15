@@ -1,5 +1,6 @@
 import React, {
   useState,
+  useCallback,
   useEffect,
   useRef,
   useMemo,
@@ -38,7 +39,20 @@ import {
   PanelTop,
   Pencil,
   Undo2,
+  Timer,
+  Play,
+  Pause,
+  RotateCcw,
+  CircleCheck,
 } from "lucide-react";
+import {
+  lengths,
+  nextPhase,
+  readTimer,
+  remaining,
+  saveTimer,
+  transition,
+} from "./pomodoro.js";
 import {
   add,
   week,
@@ -109,7 +123,8 @@ function Box({ t, onClick }) {
 }
 function Modal({ title, close, children }) {
   const ref = useRef();
-  useEffect(() => {
+  // Close before unmount so the native dialog restores focus to its opener.
+  useLayoutEffect(() => {
     const el = ref.current;
     el.showModal();
     el.querySelector("[data-focus]")?.focus();
@@ -118,6 +133,7 @@ function Modal({ title, close, children }) {
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close();
@@ -133,6 +149,152 @@ function Modal({ title, close, children }) {
     </dialog>
   );
 }
+const phases = { focus: "专注", break: "短休" };
+const states = {
+  idle: "待机",
+  running: "运行中",
+  paused: "已暂停",
+  finished: "已结束",
+};
+const notices = {
+  focus: "专注结束，休息一下吧",
+  break: "短休结束，可以开始专注了",
+};
+
+function usePomodoro() {
+  const [timer, setTimer] = useState(readTimer);
+  const current = useRef(timer.round);
+  const act = useCallback((round, action) => {
+    // Ignore clicks and callbacks from an earlier version of this round.
+    if (current.current !== round) return;
+    const next = transition(round, action, Date.now());
+    if (next === round) return;
+    current.current = next;
+    setTimer({ round: next, warning: saveTimer(next) });
+    if (next.status === "finished")
+      window.dispatchEvent(
+        new CustomEvent("dailo:pomodoro-complete", { detail: next.phase }),
+      );
+  }, []);
+  return { ...timer, act };
+}
+
+function Pomodoro({ round, warning, act, visible, show, close }) {
+  const { phase, status } = round;
+  const locked = status === "running" || status === "paused";
+  const [left, setLeft] = useState(() => remaining(round, Date.now()));
+  useLayoutEffect(() => {
+    if (round.status !== "running") return;
+    let timeout;
+    function sync() {
+      clearTimeout(timeout);
+      const ms = remaining(round, Date.now());
+      if (!ms) return act(round, "tick");
+      setLeft(ms);
+      timeout = setTimeout(sync, ms % 1000 || 1000);
+    }
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("pageshow", sync);
+    };
+  }, [round, act]);
+
+  const ms = status === "running" ? left : remaining(round, Date.now());
+  const display = clock(Math.ceil(ms / 1000));
+  const [action, label] = {
+    idle: ["start", "开始"],
+    running: ["pause", "暂停"],
+    paused: ["resume", "继续"],
+    finished: ["next", "开始" + phases[nextPhase(phase)]],
+  }[status];
+  const Badge =
+    status === "paused" ? Pause : status === "finished" ? CircleCheck : Timer;
+  return (
+    <>
+      <button
+        className={"pomodoro " + (status === "idle" ? "border" : "active")}
+        aria-label={`番茄钟 · ${phases[phase]} · ${states[status]} ${display}`}
+        aria-haspopup="dialog"
+        title="番茄钟"
+        onClick={show}
+      >
+        <Badge />
+        {locked ? (
+          <>
+            <span>{status === "paused" ? states[status] : phases[phase]}</span>
+            {display}
+          </>
+        ) : status === "finished" ? (
+          "已结束"
+        ) : (
+          "番茄钟"
+        )}
+      </button>
+      {visible && (
+        <Modal title="番茄钟" close={close}>
+          <div className="phases" role="radiogroup" aria-label="阶段">
+            {Object.entries(phases).map(([id, name]) => (
+              <label key={id}>
+                <input
+                  type="radio"
+                  name="phase"
+                  checked={phase === id}
+                  disabled={locked}
+                  onChange={() => act(round, id)}
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+          <div
+            className="dial"
+            style={{ "--angle": (ms / lengths[phase]) * 360 + "deg" }}
+          >
+            <div>
+              <span>
+                {phases[phase]} · {states[status]}
+              </span>
+              <strong role="timer" aria-label="剩余时间">
+                {display}
+              </strong>
+            </div>
+          </div>
+          <div className="timer-info" role="status">
+            {status === "finished"
+              ? notices[phase]
+              : locked
+                ? "重置后可切换阶段"
+                : "每段结束后，手动开始下一段"}
+          </div>
+          {warning && <p className="timer-info late">{warning}</p>}
+          <footer className="timer-controls">
+            <button className="border" onClick={() => act(round, "reset")}>
+              <RotateCcw />
+              重置
+            </button>
+            <button
+              className="primary"
+              data-focus
+              onKeyDown={(e) => {
+                if (e.repeat && e.key === "Enter") e.preventDefault();
+              }}
+              onClick={(e) => {
+                if (e.detail <= 1) act(round, action);
+              }}
+            >
+              {status === "running" ? <Pause /> : <Play />}
+              {label}
+            </button>
+          </footer>
+        </Modal>
+      )}
+    </>
+  );
+}
 function load(today) {
   try {
     const data = localStorage.getItem(key);
@@ -142,6 +304,7 @@ function load(today) {
   }
 }
 function App() {
+  const pomodoro = usePomodoro();
   const [now, setNow] = useState(new Date()),
     today = dateKey(now),
     minute = now.getHours() * 60 + now.getMinutes();
@@ -830,7 +993,7 @@ function App() {
     }
   }
   function overlay() {
-    if (!modal) return null;
+    if (!modal || modal.kind === "pomodoro") return null;
     const { kind, t, b } = modal;
     if (t)
       return (
@@ -1039,6 +1202,12 @@ function App() {
           })}
         </div>
         <div className="tools">
+          <Pomodoro
+            {...pomodoro}
+            visible={modal?.kind === "pomodoro"}
+            show={() => open({ kind: "pomodoro" })}
+            close={close}
+          />
           <button className="search" aria-label="全局搜索" onClick={find}>
             <Search />
             <span>搜索</span>
@@ -1056,6 +1225,12 @@ function App() {
           />
         </div>
       </div>
+      {!modal && (
+        <div role="status" className="timer-notice">
+          {pomodoro.round.status === "finished" &&
+            notices[pomodoro.round.phase]}
+        </div>
+      )}
       {failure && (
         <button className="late" onClick={() => open({ kind: "settings" })}>
           本地存储不可用或数据异常，请及时导出备份
