@@ -1,3 +1,6 @@
+import { testPomodoro } from "./pomodoro.browser.mjs";
+import { timerKey } from "../src/pomodoro.js";
+import { readFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
@@ -68,6 +71,13 @@ try {
   await p.reload();
   assert.equal(await get(".block").count(), 2);
   assert.equal(await get("html").getAttribute("data-theme"), "dark");
+  await p.getByTitle("番茄钟").click();
+  await click("开始");
+  await p.keyboard.press("Escape");
+  const timerRecord = () =>
+    p.evaluate((key) => localStorage.getItem(key), timerKey);
+  const running = await timerRecord();
+  assert.equal(JSON.parse(running).status, "running");
   await p.keyboard.press("Control+k");
   await get("[type=search]").fill("搜索备注");
   await get(".results button").click();
@@ -78,6 +88,7 @@ try {
   const download = p.waitForEvent("download");
   await click("导出 JSON");
   const file = await (await download).path();
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), await data());
   await p.keyboard.press("Escape");
   p.on("dialog", (dialog) => dialog.accept());
   await click("改名");
@@ -87,6 +98,7 @@ try {
   await get("[type=file]").setInputFiles(file);
   await get("dialog").waitFor({ state: "detached" });
   assert.equal((await data()).blocks.length, 3);
+  assert.equal(await timerRecord(), running);
   console.log(
     "calendar, independent event, search, edit, delete, backup and reload passed",
   );
@@ -123,6 +135,7 @@ try {
   assert.equal(await get(".row .name span").first().textContent(), "顺延测试");
   assert.deepEqual(errors, []);
   console.log("history carry and priority sorting passed");
+  await testPomodoro(browser);
 } finally {
   console.log(errors);
   await browser.close();
